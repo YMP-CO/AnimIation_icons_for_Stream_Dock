@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body { font-family: sans-serif; background: #1e1e1e; color: #fff; font-size: 11px; padding: 12px; margin: 0; }
+    .section { margin-bottom: 12px; border-bottom: 1px solid #333; padding-bottom: 10px; }
+    label { display: block; margin-bottom: 4px; color: #aaa; }
+    input, select { width: 100%; padding: 6px; background: #333; border: 1px solid #444; color: #fff; border-radius: 4px; box-sizing: border-box; margin-bottom: 10px; }
+    .cmd-box { background: #000; color: #0f0; padding: 8px; border-radius: 4px; border: 1px solid #444; font-family: monospace; font-size: 10px; cursor: pointer; word-break: break-all; }
+    button { width: 100%; padding: 8px; background: #4a4a4a; border: none; color: white; border-radius: 4px; cursor: pointer; margin-top: 5px; font-weight: bold; }
+    button:hover { background: #555; }
+    .flex { display: flex; align-items: center; gap: 8px; }
+    #cb { position: absolute; left: -9999px; }
+  </style>
+</head>
+<body>
+  <textarea id="cb"></textarea>
+
+  <div class="section">
+    <label>Animations slot (Folder):</label>
+    <select id="slot" onchange="update()">
+      <option value="1">Slot 1 (frames_1)</option>
+      <option value="2">Slot 2 (frames_2)</option>
+      <option value="3">Slot 3 (frames_3)</option>
+      <option value="4">Slot 4 (frames_4)</option>
+      <option value="5">Slot5 5 (frames_5)</option>
+    </select>
+  </div>
+
+  <div class="section">
+    <div class="flex">
+      <input type="checkbox" id="autoStart" onchange="update()" style="width: auto; margin: 0;">
+      <label for="autoStart" style="margin: 0;">Start animation now!</label>
+    </div>
+  </div>
+
+  <div class="section">
+    <label>Path to video (for command generation):</label>
+    <input type="text" id="path" placeholder="C:\videos\video.mp4" oninput="update()">
+
+    <div style="display:flex; gap:10px;">
+      <div style="flex:1">
+        <label>FPS:</label>
+        <input type="number" id="fps" value="15" oninput="update()">
+      </div>
+      <div style="flex:1">
+        <label>Size:</label>
+        <input type="number" id="size" value="144" oninput="update()">
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <label>Command for terminal (click to copy):</label>
+    <div class="cmd-box" id="out" onclick="copy()"></div>
+  </div>
+
+  <button onclick="openDir()">📂 Open plugins folder</button>
+
+  <script>
+    let ws, uuid;
+
+    function connectElgatoStreamDeckSocket(port, inUUID, regEv, info, actionInfo) {
+      uuid = inUUID;
+      ws = new WebSocket('ws://127.0.0.1:' + port);
+
+      const s = JSON.parse(actionInfo).payload.settings || {};
+      document.getElementById('slot').value = s.slot || 1;
+      document.getElementById('path').value = s.path || "";
+      document.getElementById('fps').value = s.fps || 15;
+      document.getElementById('size').value = s.size || 144;
+      document.getElementById('autoStart').checked = s.autoStart || false;
+
+      update();
+
+      ws.onopen = () => ws.send(JSON.stringify({ event: regEv, uuid: uuid }));
+    }
+
+    function update() {
+      const v = document.getElementById('path').value || "PATH";
+      const f = document.getElementById('fps').value;
+      const s = document.getElementById('size').value;
+      const sl = document.getElementById('slot').value;
+      const auto = document.getElementById('autoStart').checked;
+
+      const command = `python convert_video.py "${v}" ./frames_${sl} --fps ${f} --size ${s}`;
+      document.getElementById('out').innerText = command;
+
+      if (ws && ws.readyState === 1) {
+        ws.send(JSON.stringify({
+          event: 'setSettings',
+          context: uuid,
+          payload: {
+            slot: sl,
+            path: v,
+            fps: f,
+            size: s,
+            autoStart: auto
+          }
+        }));
+      }
+    }
+
+    function copy() {
+      const a = document.getElementById('cb');
+      a.value = document.getElementById('out').innerText;
+      a.select();
+      document.execCommand('copy');
+      alert("Command copied!");
+    }
+
+    function openDir() {
+      alert("Open the folder in File Explorer: %APPDATA%/HotSpot/StreamDock/plugins/");
+      ws.send(JSON.stringify({ event: 'openUrl', payload: { url: p } }));
+    }
+  </script>
+</body>
+</html>

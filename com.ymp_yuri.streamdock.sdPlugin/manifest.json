@@ -1,0 +1,38 @@
+{
+  "Actions": [
+    {
+      "UUID": "com.ympyuri.streamdock.animation",
+      "Icon": "images/icon.png",
+      "Name": "Animation Icons Stream Dock",
+      "Tooltip": "Анимация видео на кнопке. Нажмите для перезапуска.",
+      "States": [
+        {
+          "Image": "images/icon.png",
+          "TitleAlignment": "bottom",
+          "FontSize": "10",
+          "FontStyle": "Bold"
+        }
+      ],
+      "Controllers": ["Keypad"],
+      "UserTitleEnabled": true,
+      "SupportedInMultiActions": true,
+      "PropertyInspectorPath": "propertyInspector/index.html"
+    }
+  ],
+  "SDKVersion": 2,
+  "Author": "Custom",
+  "Name": "Animation Icons Stream Dock",
+  "Icon": "images/icon.png",
+  "CodePath": "plugin/index.html",
+  "Description": "Воспроизводит анимацию из видео на кнопке Stream Deck. Конвертируйте видео в кадры с помощью Python скрипта.",
+  "Category": "Custom",
+  "CategoryIcon": "images/icon.png",
+  "Version": "1.0.0",
+  "OS": [
+    { "Platform": "mac", "MinimumVersion": "10.11" },
+    { "Platform": "windows", "MinimumVersion": "7" }
+  ],
+  "Software": {
+    "MinimumVersion": "2.9"
+  }
+}

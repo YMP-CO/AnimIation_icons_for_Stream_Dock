@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Animation</title>
+</head>
+<body>
+  <script>
+    (function() {
+      'use strict';
+
+      let websocket = null;
+      let pluginUUID = null;
+      const settingsCache = {};
+      const animationState = {}; 
+
+      window.connectElgatoStreamDeckSocket = function(inPort, inPluginUUID, inRegisterEvent, inInfo) {
+        pluginUUID = inPluginUUID;
+        websocket = new WebSocket('ws://127.0.0.1:' + inPort);
+
+        websocket.onopen = () => {
+          websocket.send(JSON.stringify({ event: inRegisterEvent, uuid: inPluginUUID }));
+        };
+
+        websocket.onmessage = (evt) => {
+          handleMessage(JSON.parse(evt.data));
+        };
+      };
+
+      function handleMessage(json) {
+        const { event, action, context, payload } = json;
+
+        switch (event) {
+          case 'keyDown':
+            if (action === 'com.badapple.streamdock.animate') {
+              restartAnimation(context);
+            }
+            break;
+
+          case 'willAppear':
+            settingsCache[context] = payload?.settings || {};
+            if (settingsCache[context].autoStart) {
+              restartAnimation(context);
+            }
+            break;
+
+          case 'willDisappear':
+            stopAnimation(context);
+            delete settingsCache[context];
+            break;
+
+          case 'didReceiveSettings': {
+            const ctx = payload?.context ?? json.context;
+            if (ctx) {
+              settingsCache[ctx] = { ...(settingsCache[ctx] || {}), ...(payload?.settings || {}) };
+              if (settingsCache[ctx].autoStart) {
+                restartAnimation(ctx);
+              }
+            }
+            break;
+          }
+        }
+      }
+
+      function sendToStreamDeck(msg) {
+        if (websocket?.readyState === WebSocket.OPEN) {
+          websocket.send(JSON.stringify(msg));
+        }
+      }
+
+      function stopAnimation(context) {
+        const state = animationState[context];
+        if (state?.intervalId) {
+          clearInterval(state.intervalId);
+          state.intervalId = null;
+        }
+        delete animationState[context];
+      }
+
+      async function restartAnimation(context) {
+        stopAnimation(context);
+
+        const settings = settingsCache[context] || {};
+        const fps = parseInt(settings.fps) || 15;
+        const frameDelay = 1000 / fps;
+        
+        // Логика слотов: frames_1, frames_2 и т.д.
+        const slot = settings.slot || 1;
+        const framesBase = `frames_${slot}`;
+
+        let metadata;
+        try {
+          const metaRes = await fetch(`${framesBase}/metadata.json`);
+          if (!metaRes.ok) throw new Error('metadata.json not found');
+          metadata = await metaRes.json();
+        } catch (e) {
+          console.error("Error " + slot);
+          return;
+        }
+
+        const { frameCount } = metadata;
+        if (!frameCount) return;
+
+        animationState[context] = {
+          frameIndex: 0,
+          frameCount,
+          intervalId: null
+        };
+
+        const state = animationState[context];
+
+        async function showNextFrame() {
+          if (!animationState[context]) return;
+          
+          const frameNum = state.frameIndex + 1;
+          const padded = String(frameNum).padStart(4, '0');
+          const framePath = `${framesBase}/frame_${padded}.png`;
+
+          try {
+            const res = await fetch(framePath);
+            if (!res.ok) return;
+            const blob = await res.blob();
+            const reader = new FileReader();
+            reader.onloadend = () => {
+              const base64 = reader.result;
+              sendToStreamDeck({
+                event: 'setImage',
+                context,
+                payload: { image: base64, target: 0 }
+              });
+            };
+            reader.readAsDataURL(blob);
+          } catch (e) {}
+
+          state.frameIndex = (state.frameIndex + 1) % frameCount;
+        }
+
+        await showNextFrame();
+        state.intervalId = setInterval(showNextFrame, frameDelay);
+      }
+
+    })();
+  </script>
+</body>
+</html>
